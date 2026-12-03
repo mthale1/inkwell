@@ -5,8 +5,11 @@
 // ports — never the reverse.
 
 import { NavLink } from "react-router-dom";
+import { useAuth } from "../lib/authContext";
 
 export function NavBar() {
+    const { user, signOut } = useAuth();
+
     return (
         <nav className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
             <div className="flex items-center gap-2">
@@ -28,18 +31,28 @@ export function NavBar() {
                     Feed
                 </NavLink>
 
-                <NavLink
-                    to="/write"
-                    className={({ isActive }) =>
-                        `text-sm ${
-                            isActive
-                                ? "font-semibold text-indigo-600"
-                                : "text-gray-600"
-                        }`
-                    }
-                >
-                    Write
-                </NavLink>
+                {user ? (
+                    <>
+                        <NavLink to="/write" className="text-sm text-gray-600">
+                            Write
+                        </NavLink>
+                        <span className="text-sm text-gray-600">
+                            Signed in as {user.displayName}
+                        </span>
+                        <button type="button" onClick={signOut} className="text-sm text-indigo-600">
+                            Log out
+                        </button>
+                    </>
+                ) : (
+                    <>
+                        <NavLink to="/login" className="text-sm text-gray-600">
+                            Log in
+                        </NavLink>
+                        <NavLink to="/register" className="text-sm text-gray-600">
+                            Register
+                        </NavLink>
+                    </>
+                )}
             </div>
         </nav>
     );
