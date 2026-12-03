@@ -1,50 +1,53 @@
-// e2e/publish-flow.spec.js
-
 import { test, expect, devices } from "@playwright/test";
 
 const viewports = [
-  { name: "mobile", viewport: devices["iPhone 13"].viewport },
-  { name: "desktop", viewport: { width: 1280, height: 800 } },
+    { name: "mobile", viewport: devices["iPhone 13"].viewport },
+    { name: "desktop", viewport: { width: 1280, height: 800 } },
 ];
 
+const appUrl = "http://localhost:5173";
+
 for (const viewport of viewports) {
-  test.describe(`publish flow — ${viewport.name}`, () => {
-    test.use({ viewport: viewport.viewport });
+    test.describe(`publish flow — ${viewport.name}`, () => {
+        test.use({ viewport: viewport.viewport });
 
-    test("a registered user can log in and publish a post", async ({
-      page,
-      request,
-    }) => {
-      const runId = Date.now();
-      const email = `e2e-${viewport.name}-${runId}@example.com`;
-      const title = `Hello from ${viewport.name} (${runId})`;
+        test("registers, publishes, logs out, and logs back in", async ({ page }) => {
+            const runId = Date.now();
+            const email = `e2e-${viewport.name}-${runId}@example.com`;
+            const displayName = `E2E ${viewport.name} ${runId}`;
+            const password = "correcthorse";
+            const title = `Hello from ${viewport.name} (${runId})`;
 
-      const registerRes = await request.post(
-        "http://localhost:4000/api/auth/register",
-        {
-          data: { email, displayName: "E2E Tester", password: "correcthorse" },
-        },
-      );
-      expect(registerRes.ok()).toBe(true);
+            await page.goto(`${appUrl}/register`);
+            await page.getByLabel("Display name").fill(displayName);
+            await page.getByLabel("Email").fill(email);
+            await page.getByLabel("Password").fill(password);
+            await page.getByRole("button", { name: "Register", exact: true }).click();
 
-      await page.goto("http://localhost:5173/login");
+            await expect(page).toHaveURL(`${appUrl}/`);
+            await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
 
-      await page.getByLabel("Email").fill(email);
-      await page.getByLabel("Password").fill("correcthorse");
-      await page.getByRole("button", { name: "Log In" }).click();
+            await page.getByRole("link", { name: "Write", exact: true }).click();
+            await page.getByLabel("Title").fill(title);
+            await page.getByLabel("Body").fill("Published end to end.");
+            await page.getByRole("button", { name: "Publish", exact: true }).click();
 
-      await expect(page).toHaveURL("http://localhost:5173/");
+            await expect(page).toHaveURL(`${appUrl}/`);
+            const post = page.getByRole("listitem").filter({ hasText: title });
+            await expect(post.getByRole("heading", { name: title })).toBeVisible();
+            await expect(post.getByText(`By ${displayName}`, { exact: true })).toBeVisible();
 
-      await page.getByRole("link", { name: "Write", exact: true }).click();
-      await page.getByLabel("Title").fill(title);
-      await page.getByLabel("Body").fill("Published end to end.");
-      await page.getByRole("button", { name: "Publish" }).click();
+            await page.getByRole("button", { name: "Log out" }).click();
+            await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+            await expect(page.getByRole("link", { name: "Write", exact: true })).toHaveCount(0);
 
-      await expect(page).toHaveURL("http://localhost:5173/");
+            await page.getByRole("link", { name: "Log in" }).click();
+            await page.getByLabel("Email").fill(email);
+            await page.getByLabel("Password").fill(password);
+            await page.getByRole("button", { name: "Log In", exact: true }).click();
 
-      // Section 4.3 (UX testing): the actual, user-visible outcome —
-      // the new post genuinely appears in the rendered feed.
-      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+            await expect(page).toHaveURL(`${appUrl}/`);
+            await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
+        });
     });
-  });
 }

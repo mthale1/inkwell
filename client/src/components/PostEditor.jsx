@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getToken, getUser } from "../lib/auth";
+import { getToken } from "../lib/auth";
+import { useAuth } from "../lib/authContext";
 
 const STATES = {
     IDLE: "idle",
@@ -16,6 +17,7 @@ export function PostEditor() {
     const [body, setBody] = useState("");
     const [errorMessage, setErrorMessage] = useState(null);
     const navigate = useNavigate();
+    const { signOut } = useAuth();
 
     async function handlePublish() {
         setStatus(STATES.PUBLISHING);
@@ -31,9 +33,14 @@ export function PostEditor() {
                 body: JSON.stringify({
                     title,
                     body,
-                    authorId: getUser()?.id,
                 }),
             });
+
+            if (response.status === 401) {
+                signOut();
+                navigate("/login", { replace: true });
+                return;
+            }
 
             if (!response.ok) {
                 const { error } = await response.json();
